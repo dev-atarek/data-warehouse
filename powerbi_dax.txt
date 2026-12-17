@@ -1,0 +1,63 @@
+// =============================================================================
+// NileVolt - Power BI: date table, measures (Part 4.2) and customer age
+// Data source: SQL Server -> database NileVoltDWH -> the 4 gold views
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// 1. Date table  (Modeling > New table)
+//    The guide asks to build the date table in the BI tool.
+//    Then: mark it as date table (column Date), and create the relationship
+//    'Date'[Date]  1 --- *  fact_sales[order_date]
+// -----------------------------------------------------------------------------
+Date =
+ADDCOLUMNS (
+    CALENDAR ( DATE ( 2023, 1, 1 ), DATE ( 2025, 12, 31 ) ),
+    "Year",         YEAR ( [Date] ),
+    "Month Number", MONTH ( [Date] ),
+    "Month",        FORMAT ( [Date], "MMM" ),
+    "Year Month",   FORMAT ( [Date], "YYYY-MM" )
+)
+// Sort the column Month by Month Number.
+
+// -----------------------------------------------------------------------------
+// 2. Relationships (Model view) - all one-to-many, single direction
+//    dim_customer[customer_key] 1 --- * fact_sales[customer_key]
+//    dim_product[product_key]   1 --- * fact_sales[product_key]
+//    dim_store[store_key]       1 --- * fact_sales[store_key]
+//    'Date'[Date]               1 --- * fact_sales[order_date]
+// -----------------------------------------------------------------------------
+
+// -----------------------------------------------------------------------------
+// 3. Measures (Part 4.2)  - create them on the table fact_sales
+// -----------------------------------------------------------------------------
+Sales Amount = SUM ( fact_sales[sales_amount] )
+
+Cost Amount = SUM ( fact_sales[cost_amount] )
+
+Gross Profit = [Sales Amount] - [Cost Amount]
+
+Margin % = DIVIDE ( [Gross Profit], [Sales Amount] )
+
+Number of Orders = DISTINCTCOUNT ( fact_sales[order_no] )
+
+Average Order Value = DIVIDE ( [Sales Amount], [Number of Orders] )
+
+// delivery_days is empty for store orders, so AVERAGE uses online orders only
+Avg Delivery Days = AVERAGE ( fact_sales[delivery_days] )
+
+Online Sales = CALCULATE ( [Sales Amount], fact_sales[channel] = "Online" )
+
+Online Share % = DIVIDE ( [Online Sales], [Sales Amount] )
+
+// -----------------------------------------------------------------------------
+// 4. Customer age (Part 4.2: age on 31 Dec 2025)
+//    Calculated column on dim_customer (Table tools > New column).
+//    On 31 Dec 2025 everyone has already had their 2025 birthday,
+//    so the age is simply 2025 - birth year. Unknown birth date -> blank.
+// -----------------------------------------------------------------------------
+Customer Age =
+IF (
+    ISBLANK ( dim_customer[birth_date] ),
+    BLANK (),
+    2025 - YEAR ( dim_customer[birth_date] )
+)
